@@ -12,11 +12,26 @@
 6. `part_6_gears` (`pla_safety_orange`) — кинематический блок из 3 шестерён (`Z=22`, `2×Z=12`, модуль `m=0.8`).
 7. `part_7_kickstand` (`pla_desert_tan`) — потайная откидная подставка с рифлением внутри и выемкой под палец снаружи.
 
-## Быстрый старт
+## Запуск одной командой
+
+После клонирования проекта достаточно выполнить **одну команду**:
 
 ```bash
-npm install
-npm run dev      # Запуск 3D-студии на http://localhost:3001
+npm start
+```
+
+Скрипт [scripts/start.mjs](scripts/start.mjs) сам проверит и при необходимости установит зависимости (`npm install`), поднимет сервер Vite на `http://localhost:3001` и автоматически откроет 3D-студию в браузере.
+
+На Windows также можно запустить двойным кликом [`start.bat`](start.bat) (или выполнить всё в одну строку после клонирования):
+
+```bash
+git clone https://github.com/AlEX91udemy/iphone16-retro-gear-case.git && cd iphone16-retro-gear-case && npm start
+```
+
+### Другие команды
+
+```bash
+npm run dev      # Запуск 3D-студии на http://localhost:3001 без автооткрытия браузера
 npm run test     # Watertight-проверка 7 деталей + 12 лучевых проверок Apple ADG 1:1
 npm run lint     # Проверка TypeScript (tsc --noEmit)
 npm run build    # Production-сборка Vite
