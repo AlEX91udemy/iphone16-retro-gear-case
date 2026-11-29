@@ -20,10 +20,10 @@ const PHONE_T = 7.8; // Apple nominal 7.81 mm
 const CORNER_R = 12.5; // Matches Apple DETAIL A compound G3 corner profile
 
 const WALL = 2.2;
-const BACK_THICK = 4.6; // 1.2mm back skin + 2.2mm gear pocket + 1.2mm inner pressure plate
+const BACK_THICK = 5.6; // 1.35mm back skin + 3.10mm 2-stage gear pocket + 1.15mm inner plate (>=0.72mm lens clearance)
 const CASE_W = PHONE_W + WALL * 2; // 76.0 mm
 const CASE_H = PHONE_H + WALL * 2; // 152.0 mm
-const CASE_T = PHONE_T + BACK_THICK + 1.2; // 13.6 mm
+const CASE_T = PHONE_T + BACK_THICK + 1.2; // 14.6 mm
 
 // --- Apple ADG Exact Rear Camera Plateau, Lenses, Flash & Rear Mic (DETAIL D) ---
 // Measured inward from top edge (+73.80) and camera-side edge (+35.80)
@@ -42,37 +42,61 @@ const FLASH_CUTOUT_D = 7.2; // Clears Apple ADG Ø6.28 mm keepout + 157° cone m
 const CAM_X = 15.9;
 const CAM_Y = PILL_CENTER_Y; // +51.32 mm
 
-// 3-Gear Kinematic Train (Module 0.8mm)
+// 2-Stage Compound Kinematic Train (Module 0.8mm, Ratio = Z_WHEEL / Z_PIN = 26 / 10 = 2.60:1)
+// Stage 1 (z = 1.50..2.75): Slider (Y) -> Z_DOWN(14) -> Compound Pinion Z_PIN(10)
+// Stage 2 (z = 2.95..4.25): Compound Wheel Z_WHEEL(26) -> Z_UP(12) -> Shutter 18T Rack (X)
 const GEAR_MOD = 0.8;
-const GEAR_THICK = 2.0;
 const CLEARANCE = 0.15;
-const Z_SMALL = 12; // Upper & lower pinions
-const Z_LARGE = 22; // Central idler gear
+const STAGE1_Z0 = 1.5;
+const STAGE1_THICK = 1.25; // z = 1.50..2.75
+const STAGE2_Z0 = 2.95;
+const STAGE2_THICK = 1.3; // z = 2.95..4.25
 
-const R_SMALL = (GEAR_MOD * Z_SMALL) / 2; // 4.8 mm
-const R_LARGE = (GEAR_MOD * Z_LARGE) / 2; // 8.8 mm
-const DIST_SL = R_SMALL + R_LARGE + CLEARANCE; // 13.75 mm center distance
+const Z_DOWN = 14; // Input pinion meshing slider rack
+const Z_PIN = 10; // Stage 1 coaxial compound pinion
+const Z_WHEEL = 26; // Stage 2 coaxial compound wheel
+const Z_UP = 12; // Output idler meshing captive shutter rack
+
+const R_DOWN = (GEAR_MOD * Z_DOWN) / 2; // 5.6 mm
+const R_PIN = (GEAR_MOD * Z_PIN) / 2; // 4.0 mm
+const R_WHEEL = (GEAR_MOD * Z_WHEEL) / 2; // 10.4 mm
+const R_UP = (GEAR_MOD * Z_UP) / 2; // 4.8 mm
+
+const DIST_DOWN_PIN = R_DOWN + R_PIN + CLEARANCE; // 9.75 mm
+const DIST_WHEEL_UP = R_WHEEL + R_UP + CLEARANCE; // 15.35 mm
+const SLIDER_STROKE_MM = 15.0;
+const COMPOUND_RATIO = Z_WHEEL / Z_PIN; // 2.60:1
 
 export const IPHONE_CASE_KINEMATICS = {
-  sliderStrokeMm: 8.5, // Vertical thumb slider stroke (Y- down to open inside [-10.5..+7.5] slot)
-  shutterStrokeMm: 43.2, // Full horizontal shutter travel (-X Three.js / +X SCAD) so beak & window open 100%
-  rSmallMm: R_SMALL,
-  rLargeMm: R_LARGE,
-  gearRatioSmallToLarge: Z_SMALL / Z_LARGE,
+  sliderStrokeMm: SLIDER_STROKE_MM, // 15.0 mm thumb slider travel inside [-12.2..+8.0] bay
+  shutterStrokeMm: Number((SLIDER_STROKE_MM * COMPOUND_RATIO).toFixed(2)), // 39.0 mm (2.60x real compound ratio)
+  rSmallMm: R_UP,
+  rLargeMm: R_WHEEL,
+  rDownMm: R_DOWN,
+  rPinMm: R_PIN,
+  gearRatioSmallToLarge: Z_UP / Z_WHEEL,
+  gearRatioLargeToDown: Z_PIN / Z_DOWN,
+  compoundRatio: COMPOUND_RATIO,
 } as const;
 
 const DEG = Math.PI / 180;
-const POS_GEAR_DOWN: readonly [number, number] = [22.0, 5.5];
-const POS_GEAR_LARGE: readonly [number, number] = [
-  POS_GEAR_DOWN[0] - DIST_SL * Math.cos(35 * DEG),
-  POS_GEAR_DOWN[1] + DIST_SL * Math.sin(35 * DEG),
-];
+const POS_GEAR_LARGE: readonly [number, number] = [12.5, 13.8];
+const POS_GEAR_DOWN: readonly [number, number] = [
+  POS_GEAR_LARGE[0] + DIST_DOWN_PIN * Math.cos(30 * DEG),
+  POS_GEAR_LARGE[1] - DIST_DOWN_PIN * Math.sin(30 * DEG),
+]; // [20.944, 8.925]
 const POS_GEAR_UP: readonly [number, number] = [
-  POS_GEAR_LARGE[0] + DIST_SL * Math.cos(55 * DEG),
-  POS_GEAR_LARGE[1] + DIST_SL * Math.sin(55 * DEG),
-];
+  POS_GEAR_LARGE[0] + DIST_WHEEL_UP * Math.cos(45 * DEG),
+  POS_GEAR_LARGE[1] + DIST_WHEEL_UP * Math.sin(45 * DEG),
+]; // [23.354, 24.654]
 
-// 3x M2 countersunk screw locations (1 top-left inside view, 2 bottom)
+// Parametric rack pitch-line coordinates locked directly to gear pitch circles + backlash
+const SHUTTER_RACK_PITCH_Y = POS_GEAR_UP[1] + R_UP + CLEARANCE; // 29.604 mm
+const SHUTTER_RACK_ROOT_Y = SHUTTER_RACK_PITCH_Y + GEAR_MOD * 1.02; // 30.420 mm
+const SLIDER_RACK_PITCH_X = POS_GEAR_DOWN[0] + R_DOWN + CLEARANCE; // 26.694 mm
+const SLIDER_RACK_ROOT_X = SLIDER_RACK_PITCH_X + GEAR_MOD * 1.02; // 27.510 mm
+
+// 3x M2 countersunk screw locations (supported by Ø5.2 mm internal standoffs)
 const SCREWS: ReadonlyArray<readonly [number, number]> = [
   [-28.0, 63.0],
   [-28.0, -64.0],
@@ -83,106 +107,106 @@ export const IPHONE_16_CASE_SPEC_ID = 'iphone-16-case';
 
 export const IPHONE_16_CASE_SPEC: ConstructivismBuildingSpec = {
   id: IPHONE_16_CASE_SPEC_ID as unknown as ConstructivismBuildingSpec['id'],
-  titleRu: 'Чехол iPhone 16 V2 — 1:1 Apple ADG + Механика (7 деталей)',
+  titleRu: 'Чехол iPhone 16 V3 — Apple ADG 1:1 + Соосный редуктор 2.6:1 (7 деталей)',
   shortTitleRu: 'Чехол iPhone 16',
-  architectRu: 'Механика V2 + Apple ADG 1:1 (Z=22 + 2×Z=12 · m=0.8)',
+  architectRu: 'Механика V3 · Apple ADG 1:1 (Z=14 → Z=10/26 → Z=12 · m=0.8)',
   year: 'iPhone 16',
-  city: '76×152×13.6 мм',
+  city: '76×152×14.6 мм',
   categoryRu: 'Механический чехол',
   structuralFormulaRu:
-    'Корпус Desert Tan 1:1 ADG + Шторка + Рамка пилюли 20.4×37.8 и вспышки Ø6.4 + 3 шестерни (Z=22 / 2×Z=12)',
-  realDimensionsRu: 'iPhone 16 (71.6×147.6×7.8 мм, R12.5) · Чехол 76.0×152.0×13.6 мм · Apple ADG 1:1',
+    'Корпус TPU 95A Desert Tan + Соосный редуктор 2.6:1 + Т-образный захват шторки + Бобышки M2 + Фланец камер',
+  realDimensionsRu: 'iPhone 16 (71.6×147.6×7.8 мм, R12.5) · Чехол 76.0×152.0×14.6 мм · TPU 95A + PLA',
   baseUnitMm: 1,
   ledAnchorLocal: [0, 0, 0],
   modules: [
     {
       id: 'part_1_main_case',
       codeName: 'ДЕТ. 01',
-      titleRu: 'Основной корпус с плоской крышкой 1:1 ADG (Desert Tan)',
-      fileName: '01_iphone16_v2_main_case_desert_tan.stl',
+      titleRu: 'Основной корпус с 45° фасками и стойками M2 (TPU 95A Desert Tan)',
+      fileName: '01_iphone16_v3_main_case_tpu95a.stl',
       explodeOffsetMm: [0, 0, 0],
       materialType: 'shell',
-      printOrientationRu: 'Плоской задней спинкой вниз на PEI-стол (слой 0.16–0.20 мм, 3+ периметра)',
+      printOrientationRu: 'Печатать из TPU 95A (или PETG) спинкой вниз на PEI-стол без поддержек (зазор +0.72 мм до линз)',
       engineeringNotesRu:
-        'Координаты вырезов строго 1:1 по Apple ADG: Action (34.08 мм), Vol+/− (48.23/62.43 мм), Power (55.33 мм), Camera Control (96.23 мм), USB-C + 3×Mic1 + 5×Speaker.',
+        'Координаты вырезов 1:1 Apple ADG: Action (34.08), Vol+/− (48.23/62.43), Power (55.33), Camera Control (96.23), USB-C + Mic + Speaker; 3 стойки M2, Т-пазы шторки, направляющая ползунка и карман фланца камер.',
       recommendedLayerHeightMm: 0.2,
       supportsRequired: false,
     },
     {
       id: 'part_2_shutter',
       codeName: 'ДЕТ. 02',
-      titleRu: 'Выдвижная шторка с горизонтальной рейкой (Charcoal)',
-      fileName: '02_iphone16_v2_camera_shutter_charcoal.stl',
+      titleRu: 'S-образная шторка с Т-захватом и 18T рейкой (PLA Charcoal)',
+      fileName: '02_iphone16_v3_camera_shutter_charcoal.stl',
       explodeOffsetMm: [0, 0, 26],
       materialType: 'accent',
-      printOrientationRu: 'Ребристой поверхностью вверх (или на бок для чистоты зубьев рейки)',
+      printOrientationRu: 'Ребристой поверхностью вверх (слой 0.16 мм, 4+ периметра)',
       engineeringNotesRu:
-        'Сдвижная шторка 42.5×41.2 мм с контуром под корпус, рифлением под палец и нижней рейкой 12 зубьев (m=0.8).',
+        'S-шторка с верхним и нижним Т-захватами, не выпадает при полном ходе 39.0 мм; 18-зубая рейка (m=0.8) с мощной перемычкой (2.2×2.0 мм) в зоне Stage 2.',
       recommendedLayerHeightMm: 0.16,
       supportsRequired: false,
     },
     {
       id: 'part_3_inner_plate',
       codeName: 'ДЕТ. 03',
-      titleRu: 'Внутренняя прижимная Г-пластина (Charcoal)',
-      fileName: '03_iphone16_v2_inner_plate_charcoal.stl',
+      titleRu: 'Прижимная Г-пластина с утолщёнными бобышками M2 (PLA Charcoal)',
+      fileName: '03_iphone16_v3_inner_plate_charcoal.stl',
       explodeOffsetMm: [0, 0, -28],
       materialType: 'accent',
-      printOrientationRu: 'Плашмя на гладкий PEI-стол без поддержек (толщина 1.1 мм)',
+      printOrientationRu: 'Плашмя верхней (плоской к телефону) гранью вниз на PEI-стол',
       engineeringNotesRu:
-        'Г-образная прижимная пластина (67×108 мм + верхняя планка под 3-й винт M2 [-28, 63]), 3 резьбовых отверстия Ø1.8 и окно подставки.',
+        'Г-пластина 67×97.2×1.15 мм + планка [−33..−23], резьбовые приливы 1.65 мм под 3 винта M2 и прижимные упоры оси подставки.',
       recommendedLayerHeightMm: 0.16,
       supportsRequired: false,
     },
     {
       id: 'part_4_camera_bezel',
       codeName: 'ДЕТ. 04',
-      titleRu: 'Вставка камер iPhone 16 под пилюлю и вспышку (Orange)',
-      fileName: '04_iphone16_v2_camera_bezel_orange.stl',
+      titleRu: 'Вставка блока камер с удерживающим фланцем (PLA Orange)',
+      fileName: '04_iphone16_v3_camera_bezel_orange.stl',
       explodeOffsetMm: [0, 0, -44],
       materialType: 'accent',
       printOrientationRu: 'Плоским буртиком вниз на стол (слой 0.16 мм)',
       engineeringNotesRu:
-        'Вставка 34.4×39.4 R7.5: точный овальный вырез 20.4×37.8 мм под подиум 2 камер + тыльный микрофон (13.62 мм от края) и окно вспышки Ø6.4 мм (30.01 мм от края).',
+        'Внешний контур 35.4×40.0 мм (R11.25) + внутренний удерживающий фланец 37.4×42.0 мм (R12.2), зажимаемый телефоном; вырез пилюли 20.4×37.8 и вспышки Ø7.2 мм.',
       recommendedLayerHeightMm: 0.16,
       supportsRequired: false,
     },
     {
       id: 'part_5_slider_button',
       codeName: 'ДЕТ. 05',
-      titleRu: 'Боковая кнопка-ползунок с рейкой (Orange)',
-      fileName: '05_iphone16_v2_slider_button_orange.stl',
+      titleRu: 'Кнопка-ползунок с рифлением и 10T рейкой (PLA Orange)',
+      fileName: '05_iphone16_v3_slider_button_orange.stl',
       explodeOffsetMm: [-28, 0, 12],
       materialType: 'accent',
-      printOrientationRu: 'Плашмя на стол (100% заполнение для прочности перемычки)',
+      printOrientationRu: 'Плашмя на стол (100% заполнение для жёсткости рейки)',
       engineeringNotesRu:
-        'Клавиша-ползунок в зоне 22 мм между Power и Camera Control + вертикальная рейка 10 зубьев (m=0.8) к малой шестерне Z=12.',
+        'Клавиша-ползунок с ходом 15.0 мм в пазу [−12.2..+8.0], опирается на внутреннюю направляющую стенку корпуса; 10-зубая рейка m=0.8 (Stage 1).',
       recommendedLayerHeightMm: 0.16,
       supportsRequired: false,
     },
     {
       id: 'part_6_gears',
       codeName: 'ДЕТ. 06',
-      titleRu: 'Комплект 3 шестерён: Z=22 + 2×Z=12 (Orange)',
-      fileName: '06_iphone16_v2_gears_3x_orange.stl',
+      titleRu: 'Соосный редуктор 2.6:1: Z=14 + (Z=10/Z=26) + Z=12 (PLA Orange)',
+      fileName: '06_iphone16_v3_compound_gears_orange.stl',
       explodeOffsetMm: [0, 0, 18],
       materialType: 'accent',
-      printOrientationRu: 'Плашмя на стол, сопло 0.4 мм, скорость 60–80 мм/с для чётких зубьев',
+      printOrientationRu: 'Плашмя на стол, слой 0.12 мм, скорость 60 мм/с для чистых зубьев',
       engineeringNotesRu:
-        'Трёхшестерёнчатый редуктор V2: центральная Z=22 (Ø17.6 мм) и 2 малые Z=12 (Ø9.6 мм), m=0.8, толщина 2.0 мм, отверстие Ø4.1 мм.',
+        'Двухступенчатый редуктор m=0.8: входная Z=14 (Stage 1) → соосный блок Z=10/Z=26 → выходная Z=12 (Stage 2). Реальное передаточное число 2.60:1.',
       recommendedLayerHeightMm: 0.12,
       supportsRequired: false,
     },
     {
       id: 'part_7_kickstand',
       codeName: 'ДЕТ. 07',
-      titleRu: 'Откидная подставка с рифлением (Desert Tan)',
-      fileName: '07_iphone16_v2_kickstand_desert_tan.stl',
+      titleRu: 'Откидная подставка с заглублённой осью и выемкой под палец (PLA Desert Tan)',
+      fileName: '07_iphone16_v3_kickstand_desert_tan.stl',
       explodeOffsetMm: [0, -18, 22],
       materialType: 'shell',
-      printOrientationRu: 'Плашмя на стол планкой вниз (100% заполнение шарнира)',
+      printOrientationRu: 'Внешней гладкой поверхностью (Z=0) плашмя на PEI-стол без поддержек',
       engineeringNotesRu:
-        'Откидная планка 42×12.5×1.8 мм с внешним рифлением и встроенной осью-шарниром Ø2.4×15 мм в нижней нише спинки.',
+        'Планка 43.2×13.2 мм, ось Ø2.2 мм заглублена внутрь на Z=0.25..2.45 (ровное дно на столе Z=0) и прижимается упорами Г-пластины.',
       recommendedLayerHeightMm: 0.16,
       supportsRequired: false,
     },
@@ -191,39 +215,39 @@ export const IPHONE_16_CASE_SPEC: ConstructivismBuildingSpec = {
     {
       id: 'ip16_j1',
       code: 'МЕХАНИЗМ 1',
-      titleRu: '3-шестерёнчатый редуктор шторки (ДЕТ.05 → 2×Z=12 + Z=22 → ДЕТ.02)',
+      titleRu: 'Соосный 2-ступенчатый редуктор 2.6:1 (ДЕТ.05 15 мм → ДЕТ.02 39 мм)',
       partLowerId: 'part_1_main_case',
       partUpperId: 'part_6_gears',
-      partsConnectedRu: 'ДЕТ.05 (10T) ↔ ДЕТ.06 (Z=12 нижн. → Z=22 центр. → Z=12 верхн.) ↔ ДЕТ.02 (12T)',
+      partsConnectedRu: 'ДЕТ.05 (10T, 15 мм) ↔ ДЕТ.06 (Z=14 → Z=10/26 → Z=12) ↔ ДЕТ.02 (18T, 39 мм)',
       jointKind: 'pin_socket',
-      jointTypeRu: 'Прямозубое зацепление m=0.8 · межосевое 13.75 мм · 3 штифта Ø3.8 (отв. Ø4.1)',
-      nominalSizeMm: 'Зазор зубьев 0.15 мм · m=0.8 · толщина 2.0 мм',
-      fixationMethodRu: 'Сухая посадка на 3 оси корпуса + прижим Г-пластиной ДЕТ.03',
+      jointTypeRu: 'Двухъярусное зацепление m=0.8 · Stage 1 (z=1.5..2.75) + Stage 2 (z=2.95..4.25)',
+      nominalSizeMm: 'Зазор зубьев ≥0.30 мм · оси Ø3.8 / отв. Ø4.1',
+      fixationMethodRu: 'Сухая посадка на 3 оси корпуса, удержание Т-пазами и Г-пластиной ДЕТ.03',
       recommendedExploded: 0.6,
       recommendedCrossSection: false,
       stepsRu: [
-        'Установите 3 шестерни ДЕТ.06 (большую Z=22 и две малые Z=12) на 3 оси Ø3.8 мм в плоской нише корпуса.',
-        'Вставьте боковую кнопку-ползунок ДЕТ.05 в паз между Power и Camera Control до зацепления с Z=12.',
-        'Заведите сдвижную шторку ДЕТ.02 в направляющий паз камер поверх верхней малой шестерни Z=12.',
+        'Вставьте сдвижную шторку ДЕТ.02 слева в Т-направляющие корпуса.',
+        'Установите ползунок ДЕТ.05 в направляющий канал и наденьте 3 шестерни ДЕТ.06 на оси.',
+        'Зафиксируйте механизм прижимной Г-пластиной ДЕТ.03 — шторка блокируется от выпадения.',
       ],
     },
     {
       id: 'ip16_j2',
       code: 'МЕХАНИЗМ 2',
-      titleRu: 'Крепление Г-пластины (ДЕТ.03) и подставки (ДЕТ.07) на 3 винта M2',
+      titleRu: 'Опорные бобышки M2, фланец камер ДЕТ.04 и прижим подставки ДЕТ.07',
       partLowerId: 'part_1_main_case',
       partUpperId: 'part_3_inner_plate',
-      partsConnectedRu: 'ДЕТ.01 (3 потая M2) ↔ ДЕТ.03 (Г-пластина 1.1 мм) + ДЕТ.07 (Подставка)',
+      partsConnectedRu: 'ДЕТ.01 (3 стойки M2 + карман ДЕТ.04) ↔ ДЕТ.03 + ДЕТ.04 + ДЕТ.07',
       jointKind: 'lip_groove',
-      jointTypeRu: '3 потайных отверстия Ø4.2→Ø2.2 мм в спинке + резьбовые отв. Ø1.8 мм в Г-пластине',
-      nominalSizeMm: '3× винта M2×4 мм (потай) + шарнир Ø2.4 мм',
-      fixationMethodRu: 'Вкручивание 3 винтов M2 заподлицо со спинкой; подставка зажимается пластиной',
+      jointTypeRu: '3× винта M2×4 мм через опорные стойки Ø5.2 (z=1.25..3.95) + фланец ДЕТ.04 (z=4.65..5.60)',
+      nominalSizeMm: '3× M2×4 потай · резьбовой прилив 1.65 мм в ДЕТ.03 · шарнир Ø2.2 мм',
+      fixationMethodRu: 'Винты упираются в бобышки без пережима шестерён; телефон прижимает фланец ДЕТ.04',
       recommendedExploded: 0.75,
       recommendedCrossSection: false,
       stepsRu: [
-        'Уложите рифлёную подставку ДЕТ.07 шарниром в нижний вырез плоской спинки.',
-        'Вставьте оранжевую рамку камер ДЕТ.04 с вырезом под пилюлю и вспышку изнутри корпуса.',
-        'Уложите Г-пластину ДЕТ.03 и притяните 3 потайными винтами M2 с обратной стороны корпуса.',
+        'Вложите оранжевую рамку камер ДЕТ.04 изнутри до упора фланцем на уступ Z=4.65 мм.',
+        'Уложите подставку ДЕТ.07 осью в нишу спинки и накройте Г-пластиной ДЕТ.03.',
+        'Затяните 3 винта M2×4 мм с обратной стороны, затем вставьте iPhone 16 в эластичный бортик TPU 95A.',
       ],
     },
   ],
@@ -492,10 +516,10 @@ function evalShutterSCurvePoint(
   yTop: number,
   dxOffset = 0
 ): [number, number] {
-  const x0 = -6.2 + dxOffset;
-  const x1 = -1.7 + dxOffset;
-  const x2 = -1.7 + dxOffset;
-  const x3 = -9.2 + dxOffset;
+  const x0 = -5.4 + dxOffset;
+  const x1 = -2.2 + dxOffset;
+  const x2 = -2.2 + dxOffset;
+  const x3 = -5.4 + dxOffset;
   const y0 = yTop;
   const y1 = yBot + (yTop - yBot) * 0.72;
   const y2 = yBot + (yTop - yBot) * 0.24;
@@ -588,13 +612,14 @@ function buildGearRackGeometry(teeth: number, mod: number, thick: number, baseW:
   shape.lineTo(len, 0);
   shape.lineTo(len, baseW);
 
+  // Pitch line at baseW + 1.02*mod; tooth tip at baseW + 1.84*mod -> +0.31mm symmetric tip/root clearance
   for (let i = teeth - 1; i >= 0; i--) {
     const cx = i * pitch + pitch / 2;
     const xRRoot = cx + mod * 0.84;
     const xRTip = cx + mod * 0.46;
     const xLTip = cx - mod * 0.46;
     const xLRoot = cx - mod * 0.84;
-    const yTip = baseW + mod * 1.55;
+    const yTip = baseW + mod * 1.84;
     shape.lineTo(Math.min(len, xRRoot), baseW);
     shape.lineTo(xRTip, yTip);
     shape.lineTo(xLTip, yTip);
@@ -782,7 +807,7 @@ function buildMainCaseMesh(mat: THREE.Material, tol: number): THREE.Mesh {
   const rOut = CORNER_R + WALL; // 14.7
   const outerPts = makeRoundedRectPts(CASE_W, CASE_H, rOut);
 
-  // Hourglass double-triangle inspection windows over gear mesh (crisp diagonal bridge per photo reference)
+  // Hourglass double-triangle inspection windows positioned right over the 2-stage gear mesh
   const upperTriHolePts = makeRoundedPolygonPts(
     [
       [-5.2, 4.4],
@@ -790,8 +815,8 @@ function buildMainCaseMesh(mat: THREE.Material, tol: number): THREE.Mesh {
       [-2.8, -4.0],
     ],
     1.15,
-    14.6,
-    17.8,
+    15.0,
+    18.2,
     5
   );
   const lowerTriHolePts = makeRoundedPolygonPts(
@@ -801,16 +826,19 @@ function buildMainCaseMesh(mat: THREE.Material, tol: number): THREE.Mesh {
       [2.8, 4.0],
     ],
     1.15,
-    16.4,
-    11.4,
+    16.6,
+    11.6,
     5
   );
 
   // Rounded squircle camera/shutter opening (35.6 x 40.6 mm R11.4 centered at [CAM_X=15.9, CAM_Y=51.32])
-  // -> x=[-1.9..33.7], y=[31.02..71.62]
+  // Stepped retention flange pocket (37.8 x 42.4 R12.4) sits at z = 4.65 .. 5.60 to trap part_4 behind phone
   const camW = 35.6;
   const camH = 40.6;
   const camR = 11.4;
+  const flangeW = 37.8;
+  const flangeH = 42.4;
+  const flangeR = 12.4;
   const camXMin = CAM_X - camW / 2; // -1.9
   const camXMax = CAM_X + camW / 2; // +33.7
   const camYMin = CAM_Y - camH / 2; // 31.02
@@ -871,7 +899,6 @@ function buildMainCaseMesh(mat: THREE.Material, tol: number): THREE.Mesh {
   }
 
   // GearBay + TopLeftChannel + CameraWindow shared boundary constants
-  // byMax = 30.1 seals the interior floor beside the camera window solid Desert Tan at z=4.65
   const bxMin = -(PHONE_W - 4) / 2; // -33.8
   const bxMax = -bxMin; // +33.8
   const byMin = -67.8;
@@ -885,9 +912,9 @@ function buildMainCaseMesh(mat: THREE.Material, tol: number): THREE.Mesh {
   const dyTopLeft = Math.sqrt(Math.max(0, br * br - (chXMin - (bxMin + br)) ** 2));
   const joinAngTopLeft = Math.atan2(dyTopLeft, chXMin - (bxMin + br));
 
-  // Slider slot on +X (in the 20.7mm clear zone between Camera Control -11.9 and Power +8.8)
-  const sliderSlotMin = -10.5;
-  const sliderSlotMax = 7.5;
+  // Slider slot on +X covering full 15.0 mm travel in [-12.6 .. +8.2] clear bay
+  const sliderSlotMin = -12.6;
+  const sliderSlotMax = 8.2;
 
   const buildClosedGearChannelPts = (): Array<[number, number]> => {
     const pts: Array<[number, number]> = [];
@@ -909,10 +936,8 @@ function buildMainCaseMesh(mat: THREE.Material, tol: number): THREE.Mesh {
     return pts;
   };
 
-  // --- Layer 2: Gear Bay + Top Channel + Shutter Guide Recesses + Right Slider Slot (z = 1.25 .. 4.65) ---
-  // 2a (z = 1.25 .. 1.38): Outer S-curved shutter recess open, slider closed
-  // 2b (z = 1.33 .. 1.72): Outer S-curved shutter recess open + slider slot [-10.5..7.5] open
-  const buildShutterGuideBand = (z0: number, z1: number, entryY: number) => {
+  // --- Layer 2a (z = 1.25 .. 1.52): Outer S-curved shutter plate recess open, slider wall intact ---
+  {
     const arcCy = hh - rOut;
     const arcCx = hw - rOut;
     const dyArc = Math.max(0, shutOutYMax - arcCy);
@@ -920,8 +945,8 @@ function buildMainCaseMesh(mat: THREE.Material, tol: number): THREE.Mesh {
     const aExit = Math.atan2(dyArc, xAtYMax - arcCx);
 
     const s = new THREE.Shape();
-    s.moveTo(hw, entryY);
-    s.lineTo(bxMax, entryY);
+    s.moveTo(hw, shutOutYMin);
+    s.lineTo(bxMax, shutOutYMin);
     const pushGearArc = (cx: number, cy: number, a0: number, a1: number, segs = 6) => {
       for (let i = 0; i <= segs; i++) {
         const a = a0 + (i / segs) * (a1 - a0);
@@ -934,7 +959,9 @@ function buildMainCaseMesh(mat: THREE.Material, tol: number): THREE.Mesh {
     s.lineTo(chXMin, chYMax);
     s.lineTo(chXMax, chYMax);
     s.lineTo(chXMax, byMax);
-    s.lineTo(-9.65, byMax);
+    s.lineTo(-19.5, byMax);
+    s.lineTo(-19.5, 32.8);
+    s.lineTo(-7.0, 32.8);
     for (let k = 0; k <= shutCurveSegs; k++) {
       const t = 1 - k / shutCurveSegs;
       const [sx, sy] = evalShutterSCurvePoint(t, shutOutYMin, shutOutYMax, -0.45);
@@ -950,36 +977,94 @@ function buildMainCaseMesh(mat: THREE.Material, tol: number): THREE.Mesh {
     s.absarc(arcCx, -arcCy, rOut, -Math.PI / 2, 0, false);
     s.closePath();
 
-    const g = extrudeFlat(s, z1 - z0);
-    g.translate(0, 0, z0);
+    const g = extrudeFlat(s, 1.52 - 1.25);
+    g.translate(0, 0, 1.25);
     geoms.push(buildNormalizedGeom(g));
     g.dispose();
-  };
+  }
 
-  buildShutterGuideBand(1.25, 1.38, shutOutYMin);
-  buildShutterGuideBand(1.33, 1.72, sliderSlotMin);
+  // --- Layer 2b (z = 1.46 .. 2.85): Stage 1 pocket + top T-slot + bottom captive rail pocket + slider slot ---
+  {
+    const arcCy = hh - rOut;
+    const arcCx = hw - rOut;
+    const tSlotYMax = 72.8;
+    const dyArc = Math.max(0, tSlotYMax - arcCy);
+    const xAtTSlotMax = arcCx + Math.sqrt(Math.max(0, rOut * rOut - dyArc * dyArc));
+    const aExit = Math.atan2(dyArc, xAtTSlotMax - arcCx);
 
-  // Side wall bridge pillars along +X:
-  // p1 (z=1.28..1.76): separates slider top (+7.5) from shutter slot (+30.2)
-  // p2 (z=1.68..3.56): separates slider top (+7.5) from rack pass-through (+28.4)
+    const s = new THREE.Shape();
+    s.moveTo(hw, sliderSlotMin);
+    s.lineTo(bxMax, sliderSlotMin);
+    const pushGearArc = (cx: number, cy: number, a0: number, a1: number, segs = 6) => {
+      for (let i = 0; i <= segs; i++) {
+        const a = a0 + (i / segs) * (a1 - a0);
+        s.lineTo(cx + Math.cos(a) * br, cy + Math.sin(a) * br);
+      }
+    };
+    pushGearArc(bxMax - br, byMin + br, 0, -Math.PI / 2);
+    pushGearArc(bxMin + br, byMin + br, -Math.PI / 2, -Math.PI);
+    pushGearArc(bxMin + br, byMax - br, Math.PI, joinAngTopLeft, 4);
+    s.lineTo(chXMin, chYMax);
+    s.lineTo(chXMax, chYMax);
+    s.lineTo(chXMax, byMax);
+    s.lineTo(-19.5, byMax);
+    s.lineTo(-19.5, 32.8);
+    s.lineTo(camXMin, 32.8);
+    s.lineTo(camXMin, camYMax - camR);
+    const pushCamArc = (cx: number, cy: number, a0: number, a1: number, segs = 8) => {
+      for (let i = 0; i <= segs; i++) {
+        const a = a0 + (i / segs) * (a1 - a0);
+        s.lineTo(cx + Math.cos(a) * camR, cy + Math.sin(a) * camR);
+      }
+    };
+    pushCamArc(camXMin + camR, camYMax - camR, Math.PI, Math.PI / 2);
+    s.lineTo(-15.0, camYMax);
+    s.lineTo(-15.0, tSlotYMax);
+    s.lineTo(xAtTSlotMax, tSlotYMax);
+    s.absarc(arcCx, arcCy, rOut, aExit, Math.PI / 2, false);
+    s.lineTo(-hw + rOut, hh);
+    s.absarc(-arcCx, arcCy, rOut, Math.PI / 2, Math.PI, false);
+    s.lineTo(-hw, -arcCy);
+    s.absarc(-arcCx, -arcCy, rOut, Math.PI, Math.PI * 1.5, false);
+    s.lineTo(hw - rOut, -hh);
+    s.absarc(arcCx, -arcCy, rOut, -Math.PI / 2, 0, false);
+    s.closePath();
+
+    const g = extrudeFlat(s, 2.85 - 1.46);
+    g.translate(0, 0, 1.46);
+    geoms.push(buildNormalizedGeom(g));
+    g.dispose();
+  }
+
+  // Side wall bridge pillars & slider anti-flex support wall along +X:
+  // p1 (z=1.26..1.56): closes +X wall between slider top (+8.2) and shutter bottom (+30.2)
+  // p2 (z=1.47..4.47): closes +X wall between slider top (+8.2) and Stage 2 rack slit (+28.6)
+  // sliderGuide: anti-flex inner backing rib supporting part_5 rack spine (x = 30.55..34.0, y = 8.6..29.6)
   {
     const pillW = hw - bxMax; // 4.2 mm
-    const p1 = new THREE.BoxGeometry(pillW, shutOutYMin - sliderSlotMax, 1.76 - 1.28);
-    p1.translate(bxMax + pillW / 2, sliderSlotMax + (shutOutYMin - sliderSlotMax) / 2, (1.28 + 1.76) / 2);
+    const p1 = new THREE.BoxGeometry(pillW, shutOutYMin - sliderSlotMax, 1.56 - 1.26);
+    p1.translate(bxMax + pillW / 2, sliderSlotMax + (shutOutYMin - sliderSlotMax) / 2, (1.26 + 1.56) / 2);
     geoms.push(buildNormalizedGeom(p1));
     p1.dispose();
 
-    const rackSlotBot = 28.4;
-    const p2 = new THREE.BoxGeometry(pillW, rackSlotBot - sliderSlotMax, 3.56 - 1.68);
-    p2.translate(bxMax + pillW / 2, sliderSlotMax + (rackSlotBot - sliderSlotMax) / 2, (1.68 + 3.56) / 2);
+    const rackSlotBot = 28.6;
+    const p2 = new THREE.BoxGeometry(pillW, rackSlotBot - sliderSlotMax, 4.47 - 1.47);
+    p2.translate(bxMax + pillW / 2, sliderSlotMax + (rackSlotBot - sliderSlotMax) / 2, (1.47 + 4.47) / 2);
     geoms.push(buildNormalizedGeom(p2));
     p2.dispose();
+
+    // Anti-flex guide rail behind Stage 1 upper slider rack + internal shutter hard stop above y=32.8
+    const guideW = 34.0 - 30.55;
+    const guideH = 29.6 - 8.6;
+    const sliderGuide = new THREE.BoxGeometry(guideW, guideH, 2.84 - 1.44);
+    sliderGuide.translate(30.55 + guideW / 2, 8.6 + guideH / 2, (1.44 + 2.84) / 2);
+    geoms.push(buildNormalizedGeom(sliderGuide));
+    sliderGuide.dispose();
   }
 
-  // 2c+2d (z = 1.68 .. 3.55): Inner rack pass-through slit (y=28.4..31.3) + CameraWindow + slider slot open,
-  // while +X outer case wall above y=31.3 stays closed & solid (matches clean 1.7mm side slot silhouette!)
+  // --- Layer 2c (z = 2.80 .. 4.48): Stage 2 pocket + captive rack channel + CameraWindow (slider closed on +X) ---
   {
-    const rackSlotTop = 31.3;
+    const rackSlotTop = 31.4;
     const arcCy = hh - rOut;
     const arcCx = hw - rOut;
     const dyWin = camYMin + camR - rackSlotTop;
@@ -1010,52 +1095,70 @@ function buildMainCaseMesh(mat: THREE.Material, tol: number): THREE.Mesh {
     s.lineTo(chXMin, chYMax);
     s.lineTo(chXMax, chYMax);
     s.lineTo(chXMax, byMax);
-    s.lineTo(camXMin + camR, byMax);
+    s.lineTo(-19.5, byMax);
+    s.lineTo(-19.5, 32.8);
+    s.lineTo(camXMin, 32.8);
     const pushCamArc = (cx: number, cy: number, a0: number, a1: number, segs = 8) => {
       for (let i = 0; i <= segs; i++) {
         const a = a0 + (i / segs) * (a1 - a0);
         s.lineTo(cx + Math.cos(a) * camR, cy + Math.sin(a) * camR);
       }
     };
-    s.lineTo(camXMin + camR, camYMin);
-    pushCamArc(camXMin + camR, camYMin + camR, -Math.PI / 2, -Math.PI);
     pushCamArc(camXMin + camR, camYMax - camR, Math.PI, Math.PI / 2);
     pushCamArc(camXMax - camR, camYMax - camR, Math.PI / 2, 0);
     pushCamArc(camXMax - camR, camYMin + camR, 0, aWinStart, 4);
     s.lineTo(hw, rackSlotTop);
     s.closePath();
 
-    const g = extrudeFlat(s, 3.55 - 1.68);
-    g.translate(0, 0, 1.68);
+    const g = extrudeFlat(s, 4.48 - 2.8);
+    g.translate(0, 0, 2.8);
     geoms.push(buildNormalizedGeom(g));
     g.dispose();
   }
 
-  // 2e: z = 3.50 .. 4.65 -> Closed perimeter with two disjoint clean holes:
-  // (1) GearBay (y <= 30.1) + TopLeftChannel, (2) CameraWindow (y = 31.02..71.62)
-  // -> Entire interior floor left of camera window is 100% solid Desert Tan!
+  // --- Layer 2d (z = 4.42 .. 4.70): Flush interior floor at GearBay<=30.1 + CameraWindow ---
   {
     const s = ptsToShape(outerPts);
     s.holes.push(ptsToHole(buildClosedGearChannelPts()));
     s.holes.push(ptsToHole(makeRoundedRectPts(camW, camH, camR, CAM_X, CAM_Y, 10)));
-    const g = extrudeFlat(s, 4.65 - 3.5);
-    g.translate(0, 0, 3.5);
+    const g = extrudeFlat(s, 4.7 - 4.42);
+    g.translate(0, 0, 4.42);
     geoms.push(buildNormalizedGeom(g));
     g.dispose();
   }
 
-  // --- Layer 3: Phone Perimeter Walls (z = 4.60 .. 12.45) with EXACT Apple ADG 1:1 OVAL Cutouts ---
-  // Midline of iPhone 16 (7.81mm thick) sits at Z = BACK_THICK + PHONE_T / 2 = 8.50 mm
+  // --- Layer 2e (z = 4.65 .. 5.64): Stepped retention flange pocket for part_4_camera_bezel ---
+  {
+    const s = ptsToShape(outerPts);
+    s.holes.push(ptsToHole(buildClosedGearChannelPts()));
+    s.holes.push(ptsToHole(makeRoundedRectPts(flangeW, flangeH, flangeR, CAM_X, CAM_Y, 10)));
+    const g = extrudeFlat(s, 5.64 - 4.65);
+    g.translate(0, 0, 4.65);
+    geoms.push(buildNormalizedGeom(g));
+    g.dispose();
+  }
+
+  // --- 3x M2 Screw Support Bosses (Ø5.2 mm / bore Ø2.24 mm, z = 1.22 .. 3.98) supporting inner plate ---
+  for (const [sx, sy] of SCREWS) {
+    const bossShape = ptsToShape(makeCirclePts(sx, sy, 2.6, 20));
+    bossShape.holes.push(makeCircleHole(sx, sy, 1.12, 20));
+    const g = extrudeFlat(bossShape, 3.98 - 1.22);
+    g.translate(0, 0, 1.22);
+    geoms.push(buildNormalizedGeom(g));
+    g.dispose();
+  }
+
+  // --- Layer 3: Phone Perimeter Walls (z = BACK_THICK .. BACK_THICK + PHONE_T) with 1:1 Apple ADG Oval Cutouts ---
+  // Midline of iPhone 16 (7.81mm thick) sits at Z = BACK_THICK + PHONE_T / 2
   const phoneClear = Math.max(0.15, Math.min(0.6, tol * 0.8)) * 2;
   const iW = PHONE_W + phoneClear;
   const iH = PHONE_H + phoneClear;
   const sideWallThick = (CASE_W - iW) / 2;
   const botWallThick = (CASE_H - iH) / 2;
-  const zBand0 = 4.6;
-  const zBand1 = 12.45;
-  const zBandH = zBand1 - zBand0;
+  const zBand0 = BACK_THICK;
+  const zBand1 = BACK_THICK + PHONE_T + 0.05;
+  const phoneMidZ = BACK_THICK + PHONE_T / 2;
 
-  // Main continuous frame with open bays along the 3 straight wall panels holding oval cutouts
   const leftBayMin = 2.0;
   const leftBayMax = 47.0;
   const rightBayMin = -36.0;
@@ -1081,7 +1184,6 @@ function buildMainCaseMesh(mat: THREE.Material, tol: number): THREE.Mesh {
     geoms.push(ringGeom);
   }
 
-  // Helper: extrude a wall panel with true rounded oval/stadium cutouts in its 2D plane (U, Z)
   const overlapEnd = 0.04;
 
   // Left flank (-X SCAD): Action 34.08 (8.3x4.4 R2.2), Vol+ 48.23 (12.6x4.4 R2.2), Vol- 62.43 (12.6x4.4 R2.2)
@@ -1094,13 +1196,10 @@ function buildMainCaseMesh(mat: THREE.Material, tol: number): THREE.Mesh {
       [u1, zBand1],
       [u0, zBand1],
     ]);
-    s.holes.push(ptsToHole(makeHorizontalPillPts(73.82 - 34.08, 8.5, 8.3, 4.4, 10)));
-    s.holes.push(ptsToHole(makeHorizontalPillPts(73.82 - 48.23, 8.5, 12.6, 4.4, 10)));
-    s.holes.push(ptsToHole(makeHorizontalPillPts(73.82 - 62.43, 8.5, 12.6, 4.4, 10)));
+    s.holes.push(ptsToHole(makeHorizontalPillPts(73.82 - 34.08, phoneMidZ, 8.3, 4.4, 10)));
+    s.holes.push(ptsToHole(makeHorizontalPillPts(73.82 - 48.23, phoneMidZ, 12.6, 4.4, 10)));
+    s.holes.push(ptsToHole(makeHorizontalPillPts(73.82 - 62.43, phoneMidZ, 12.6, 4.4, 10)));
     const g = extrudeFlat(s, sideWallThick);
-    // Shape (Y, Z) extruded along +Z_local -> rotateY(+PI/2) puts local Z -> +X, local X -> -Z? Check axis:
-    // Better: rotateX(-PI/2)? No: map (u, v, extrudeDepth) -> (x = -hw + w_depth, y = u, z = v):
-    // Matrix columns: basisX=(0, 1, 0), basisY=(0, 0, 1), basisZ=(1, 0, 0) -> det = +1 (keeps CCW outward!)
     const mYZtoXY = new THREE.Matrix4().makeBasis(
       new THREE.Vector3(0, 1, 0),
       new THREE.Vector3(0, 0, 1),
@@ -1122,8 +1221,8 @@ function buildMainCaseMesh(mat: THREE.Material, tol: number): THREE.Mesh {
       [u1, zBand1],
       [u0, zBand1],
     ]);
-    s.holes.push(ptsToHole(makeHorizontalPillPts(73.82 - 55.33, 8.5, 19.3, 4.4, 10)));
-    s.holes.push(ptsToHole(makeHorizontalPillPts(73.82 - 96.23, 8.5, 22.6, 5.8, 12)));
+    s.holes.push(ptsToHole(makeHorizontalPillPts(73.82 - 55.33, phoneMidZ, 19.3, 4.4, 10)));
+    s.holes.push(ptsToHole(makeHorizontalPillPts(73.82 - 96.23, phoneMidZ, 22.6, 5.8, 12)));
     const g = extrudeFlat(s, sideWallThick);
     const mYZtoXY = new THREE.Matrix4().makeBasis(
       new THREE.Vector3(0, 1, 0),
@@ -1136,7 +1235,7 @@ function buildMainCaseMesh(mat: THREE.Material, tol: number): THREE.Mesh {
     g.dispose();
   }
 
-  // Bottom flank (-Y SCAD): Mic1 x=-13.81 (6.8x3.0 R1.5), USB-C x=0 (12.6x6.6 R3.25), Speaker x=+16.06 (11.4x3.0 R1.5)
+  // Bottom flank (-Y SCAD): Mic1 x=-13.81 (6.8x3.0 R1.5), USB-C x=0 (13.2x6.8 R3.4), Speaker x=+16.06 (11.4x3.0 R1.5)
   {
     const u0 = botBayMin - overlapEnd;
     const u1 = botBayMax + overlapEnd;
@@ -1146,11 +1245,10 @@ function buildMainCaseMesh(mat: THREE.Material, tol: number): THREE.Mesh {
       [u1, zBand1],
       [u0, zBand1],
     ]);
-    s.holes.push(ptsToHole(makeHorizontalPillPts(-13.81, 8.5, 6.8, 3.0, 10)));
-    s.holes.push(ptsToHole(makeHorizontalPillPts(0.0, 8.5, 13.2, 6.8, 12)));
-    s.holes.push(ptsToHole(makeHorizontalPillPts(16.06, 8.5, 11.4, 3.0, 10)));
+    s.holes.push(ptsToHole(makeHorizontalPillPts(-13.81, phoneMidZ, 6.8, 3.0, 10)));
+    s.holes.push(ptsToHole(makeHorizontalPillPts(0.0, phoneMidZ, 13.2, 6.8, 12)));
+    s.holes.push(ptsToHole(makeHorizontalPillPts(16.06, phoneMidZ, 11.4, 3.0, 10)));
     const g = extrudeFlat(s, botWallThick);
-    // Map Shape (X, Z) extruded along +Y (rotateX(-PI/2)): basisX=(1,0,0), basisY=(0,0,1), basisZ=(0,-1,0) -> det = +1!
     const mXZtoXY = new THREE.Matrix4().makeBasis(
       new THREE.Vector3(1, 0, 0),
       new THREE.Vector3(0, 0, 1),
@@ -1161,22 +1259,20 @@ function buildMainCaseMesh(mat: THREE.Material, tol: number): THREE.Mesh {
     geoms.push(buildNormalizedGeom(g));
     g.dispose();
   }
-  void zBandH;
 
-  // --- Layer 4: 45° Chamfered Front Screen Retaining Lip (z = 12.40 .. 13.60) ---
-  // Active OLED is 65.08 x 141.09 mm; 68.6 x 144.6 opening clears active area + cover glass bevel cleanly
+  // --- Layer 4: 45° Chamfered Front Screen Retaining Lip (z = CASE_T - 1.2 .. CASE_T) ---
   {
     const frontOuter0 = makeRoundedRectPts(CASE_W, CASE_H, rOut, 0, 0, 12);
     const frontOuter1 = makeRoundedRectPts(CASE_W - 2.2, CASE_H - 2.2, rOut - 1.1, 0, 0, 12);
     const screenHoleCCW = makeRoundedRectPts(PHONE_W - 3.0, PHONE_H - 3.0, CORNER_R - 1.5, 0, 0, 12);
-    geoms.push(buildChamferedSlabGeom(frontOuter0, frontOuter1, [screenHoleCCW], 12.4, 13.6));
+    geoms.push(buildChamferedSlabGeom(frontOuter0, frontOuter1, [screenHoleCCW], CASE_T - 1.2, CASE_T));
   }
 
-  // --- 3 Internal Gear Shafts (Ø3.8 mm, h=2.1 at z=1.22..3.32) ---
+  // --- 3 Internal Gear Shafts (Ø3.8 mm, h = 3.11 at z = 1.24 .. 4.35) ---
   for (const [px, py] of [POS_GEAR_DOWN, POS_GEAR_LARGE, POS_GEAR_UP] as const) {
-    const pin = new THREE.CylinderGeometry(1.9, 1.9, 2.1, 20);
+    const pin = new THREE.CylinderGeometry(1.9, 1.9, 3.11, 20);
     pin.rotateX(Math.PI / 2);
-    pin.translate(px, py, 1.22 + 1.05);
+    pin.translate(px, py, 1.24 + 1.555);
     geoms.push(buildNormalizedGeom(pin));
     pin.dispose();
   }
@@ -1276,8 +1372,17 @@ function buildShutterMesh(mat: THREE.Material): THREE.Mesh {
     rg.dispose();
   }
 
-  // Horizontal 11-tooth drive rack strictly within world X in [-8.4..+19.25] so teeth never stick out under curved +X corner when open
-  const rackGeom = buildGearRackGeometry(11, GEAR_MOD, GEAR_THICK, 1.65);
+  // Bottom captive 18T drive rack (Stage 2 z=2.95..4.25, teeth clear POS_GEAR_UP by +0.31mm)
+  // Joined to shutter carrier via thick full-span shear neck web (2.2mm tall x 2.3mm deep)
+  const pitch = Math.PI * GEAR_MOD;
+  const rackTeeth = 18;
+  const rackBaseW = 1.0;
+  // Align rack valley precisely at POS_GEAR_UP[0] so gear_up's +Y tooth (phase=0) enters centered valley
+  const rackStartWorldX = POS_GEAR_UP[0] - 16 * pitch; // -16.858 mm -> span [-16.86..+28.38]
+  const rackSpanX = rackTeeth * pitch; // 45.24 mm
+  const rackTopWorldY = SHUTTER_RACK_ROOT_Y + rackBaseW; // 31.420 mm
+
+  const rackGeom = buildGearRackGeometry(rackTeeth, GEAR_MOD, STAGE2_THICK, rackBaseW);
   rackGeom.scale(1, -1, 1);
   const normRack = buildNormalizedGeom(rackGeom);
   rackGeom.dispose();
@@ -1296,8 +1401,22 @@ function buildShutterMesh(mat: THREE.Material): THREE.Mesh {
     }
   }
   normRack.computeVertexNormals();
-  normRack.translate(-24.8, -hh + 0.22, 1.3);
+  normRack.translate(rackStartWorldX - scadOffX, rackTopWorldY - scadOffY, STAGE2_Z0);
   geoms.push(normRack);
+
+  // Structural shear neck web welding shutter carrier (z=0.45..1.45) cleanly to rack spine (z=2.95..4.25)
+  // Stays in z = 0.90..3.20 (below part_4 bezel nose z = 3.45!)
+  const neckW = Math.min(rackSpanX, 42.5);
+  const neck = new THREE.BoxGeometry(neckW, 2.2, 2.3);
+  neck.translate(rackStartWorldX + neckW / 2 - scadOffX, 31.6 - scadOffY, (0.9 + 3.2) / 2);
+  geoms.push(buildNormalizedGeom(neck));
+  neck.dispose();
+
+  // Upper captive T-rail tongue sliding inside case upper T-groove (keeps top edge from peeling out)
+  const topTongue = new THREE.BoxGeometry(36.0, 1.15, 1.15);
+  topTongue.translate(-14.5 + 18.0 - scadOffX, 71.95 - scadOffY, (0.9 + 2.05) / 2);
+  geoms.push(buildNormalizedGeom(topTongue));
+  topTongue.dispose();
 
   const merged = mergeGeometries(geoms, false);
   geoms.forEach((g) => g.dispose());
@@ -1305,12 +1424,13 @@ function buildShutterMesh(mat: THREE.Material): THREE.Mesh {
 }
 
 // ============================================================================
-// PART 3: V2 L-SHAPED INNER PRESSURE PLATE (stops at y=+29.8 inside GearBay + [-33,20] strap)
+// PART 3: V3 L-SHAPED INNER PRESSURE PLATE (M2 bosses + kickstand hinge clamps)
 // ============================================================================
 function buildInnerPlateMesh(mat: THREE.Material): THREE.Mesh {
+  const geoms: THREE.BufferGeometry[] = [];
   const pw = 67.0;
   const ph = 97.2;
-  const cy = -18.8; // yMin = -67.4, yMax = +29.8 (fits strictly inside GearBay [-67.8..+30.1])
+  const cy = -18.8; // yMin = -67.4, yMax = +29.8
   const pr = 5.5;
   const xMin = -pw / 2; // -33.5
   const xMax = pw / 2; // +33.5
@@ -1339,81 +1459,118 @@ function buildInnerPlateMesh(mat: THREE.Material): THREE.Mesh {
   s.closePath();
 
   for (const [sx, sy] of SCREWS) {
-    s.holes.push(makeCircleHole(sx, sy, 0.9, 18));
+    s.holes.push(makeCircleHole(sx, sy, 0.92, 18));
   }
   s.holes.push(makeRectHole(0, -48, 44, 14));
 
-  const geom = extrudeFlat(s, 1.1);
-  const mesh = new THREE.Mesh(buildNormalizedGeom(geom), mat);
-  geom.dispose();
-  return mesh;
+  const plateGeom = extrudeFlat(s, 1.15); // local z = 0..1.15 -> world z = 4.45..5.60
+  geoms.push(buildNormalizedGeom(plateGeom));
+  plateGeom.dispose();
+
+  // Downward M2 threaded thread bosses (local z = -0.48 .. +0.05 -> seats on standoffs at world z=3.97)
+  for (const [sx, sy] of SCREWS) {
+    const boss = ptsToShape(makeCirclePts(sx, sy, 2.5, 20));
+    boss.holes.push(makeCircleHole(sx, sy, 0.92, 18));
+    const bg = extrudeFlat(boss, 0.53);
+    bg.translate(0, 0, -0.48);
+    geoms.push(buildNormalizedGeom(bg));
+    bg.dispose();
+  }
+
+  // Twin kickstand hinge clamp lugs (world z = 2.52 .. 4.50 -> holds Ø2.2 hinge pin down cleanly)
+  for (const ky of [-54.0, -42.0]) {
+    const lug = new THREE.BoxGeometry(2.4, 2.8, 1.98);
+    lug.translate(-21.6, ky, -1.93 + 0.99);
+    geoms.push(buildNormalizedGeom(lug));
+    lug.dispose();
+  }
+
+  const merged = mergeGeometries(geoms, false);
+  geoms.forEach((g) => g.dispose());
+  return new THREE.Mesh(merged || new THREE.BoxGeometry(1, 1, 1), mat);
 }
 
 // ============================================================================
-// PART 4: V2 1:1 APPLE ADG ROUNDED CAMERA BEZEL (35.4 x 40.0 R11.25, 2.2mm thick, Pill + Flash)
+// PART 4: V3 APPLE ADG CAMERA BEZEL WITH RETENTION FLANGE (trapped behind phone)
 // ============================================================================
 function buildCameraBezelMesh(mat: THREE.Material): THREE.Mesh {
-  const shape = ptsToShape(makeRoundedRectPts(35.4, 40.0, 11.25, 0, 0, 10));
-  // Pill cutout matches Apple DETAIL D raised plateau (19.66x37.03) + 0.37mm clearance + rear mic (20.54, 22.48)
-  shape.holes.push(
-    ptsToHole(makeVerticalPillPts(PILL_CENTER_X - CAM_X, 0, PILL_CUTOUT_W, PILL_CUTOUT_H, 14))
-  );
-  // Flash keepout cutout at exact Apple coordinate (30.01mm from edge, 22.48mm from top)
-  shape.holes.push(makeCircleHole(FLASH_X - CAM_X, FLASH_Y - CAM_Y, FLASH_CUTOUT_D / 2, 20));
-  const geom = extrudeFlat(shape, 2.2);
-  const mesh = new THREE.Mesh(buildNormalizedGeom(geom), mat);
-  geom.dispose();
-  return mesh;
+  const geoms: THREE.BufferGeometry[] = [];
+  const pillHole = makeVerticalPillPts(PILL_CENTER_X - CAM_X, 0, PILL_CUTOUT_W, PILL_CUTOUT_H, 14);
+  const flashHole = makeCirclePts(FLASH_X - CAM_X, FLASH_Y - CAM_Y, FLASH_CUTOUT_D / 2, 20);
+
+  // Outer nose fits inside 35.6x40.6 CameraWindow (z = 0..1.25 -> world z = 3.45..4.70)
+  const noseShape = ptsToShape(makeRoundedRectPts(35.4, 40.0, 11.25, 0, 0, 10));
+  noseShape.holes.push(ptsToHole(pillHole));
+  noseShape.holes.push(ptsToHole(flashHole));
+  const noseGeom = extrudeFlat(noseShape, 1.25);
+  geoms.push(buildNormalizedGeom(noseGeom));
+  noseGeom.dispose();
+
+  // Wide rear retention flange (37.4x42.0 R12.2, z = 1.18..2.15 -> world z = 4.63..5.60)
+  const flangeShape = ptsToShape(makeRoundedRectPts(37.4, 42.0, 12.2, 0, 0, 10));
+  flangeShape.holes.push(ptsToHole(pillHole));
+  flangeShape.holes.push(ptsToHole(flashHole));
+  const flangeGeom = extrudeFlat(flangeShape, 0.97);
+  flangeGeom.translate(0, 0, 1.18);
+  geoms.push(buildNormalizedGeom(flangeGeom));
+  flangeGeom.dispose();
+
+  const merged = mergeGeometries(geoms, false);
+  geoms.forEach((g) => g.dispose());
+  return new THREE.Mesh(merged || new THREE.BoxGeometry(1, 1, 1), mat);
 }
 
 // ============================================================================
-// PART 5: V2 ERGONOMIC CHAMFERED SLIDER BUTTON + 10-TOOTH VERTICAL RACK
+// PART 5: V3 SIDE SLIDER BUTTON (15.0 mm travel, Stage 1 parametric rack)
 // ============================================================================
 function buildSliderButtonMesh(mat: THREE.Material): THREE.Mesh {
-  // Centered around scadPos = [27.5, -1.5, 1.3] inside the [-10.5 .. +7.5] slot:
-  // Ergonomic thumb knob [8.0..13.8, -0.3..+8.8] with beveled top cap + grip grooves,
-  // arm [3.5..8.0, 1.0..+7.0], vertical 10-tooth rack y = -6.0 .. +19.13 meshing POS_GEAR_DOWN [22.0, +5.5]
+  // Placed in global SCAD XY at scadPos = [0, 0, STAGE1_Z0]:
+  // Key [33.8..41.2, +2.6..+8.0] (slides -15.0mm down to [-12.4..-7.0] inside [-12.6..+8.2] slot),
+  // Parametric 10-tooth rack (y = +2.5..+27.63) clears POS_GEAR_DOWN [20.944, 8.925] by +0.31mm
   const pitch = Math.PI * GEAR_MOD;
-  const y0 = -6.0;
-  const rackTop = y0 + 10 * pitch; // +19.133
-  const kr = 1.6;
+  const rackTeeth = 10;
+  // Align rack tooth center cleanly at POS_GEAR_DOWN[1] to engage gear_down +X valley (downRot)
+  const y0 = POS_GEAR_DOWN[1] - 2.5 * pitch; // +2.642 mm -> top = +27.775 mm
+  const rackTop = y0 + rackTeeth * pitch; // 27.775
+  const xRoot = SLIDER_RACK_ROOT_X; // 27.510
+  const xTip = SLIDER_RACK_PITCH_X - GEAR_MOD * 0.82; // 26.038 (+0.31mm clear of gear root)
+  const xSpineOut = 30.2; // Guided by case anti-flex wall at X=30.55
+  const kr = 1.4;
   const geoms: THREE.BufferGeometry[] = [];
 
   const shape = new THREE.Shape();
-  shape.moveTo(3.5, 1.0);
-  shape.lineTo(8.0, 1.0);
-  shape.lineTo(8.0, 0.2);
-  shape.lineTo(13.6 - kr, -0.2);
-  shape.absarc(13.6 - kr, -0.2 + kr, kr, -Math.PI / 2, 0, false);
-  shape.lineTo(13.6, 8.7 - kr);
-  shape.absarc(13.6 - kr, 8.7 - kr, kr, 0, Math.PI / 2, false);
-  shape.lineTo(8.0, 8.3);
-  shape.lineTo(8.0, 7.0);
-  shape.lineTo(3.5, 7.0);
-  shape.lineTo(3.5, rackTop);
-  shape.lineTo(0.5, rackTop);
+  shape.moveTo(xSpineOut, 2.8);
+  shape.lineTo(35.0, 2.8);
+  shape.lineTo(35.0, 2.6);
+  shape.lineTo(41.2 - kr, 2.6);
+  shape.absarc(41.2 - kr, 2.6 + kr, kr, -Math.PI / 2, 0, false);
+  shape.lineTo(41.2, 8.0 - kr);
+  shape.absarc(41.2 - kr, 8.0 - kr, kr, 0, Math.PI / 2, false);
+  shape.lineTo(35.0, 8.0);
+  shape.lineTo(35.0, 7.8);
+  shape.lineTo(xSpineOut, 7.8);
+  shape.lineTo(xSpineOut, rackTop);
+  shape.lineTo(xRoot, rackTop);
 
-  for (let i = 9; i >= 0; i--) {
+  for (let i = rackTeeth - 1; i >= 0; i--) {
     const cy = y0 + i * pitch + pitch / 2;
-    const xTip = 0.5 - GEAR_MOD * 1.55;
-    shape.lineTo(0.5, Math.min(rackTop, cy + GEAR_MOD * 0.84));
+    shape.lineTo(xRoot, Math.min(rackTop, cy + GEAR_MOD * 0.84));
     shape.lineTo(xTip, cy + GEAR_MOD * 0.46);
     shape.lineTo(xTip, cy - GEAR_MOD * 0.46);
-    shape.lineTo(0.5, Math.max(y0, cy - GEAR_MOD * 0.84));
+    shape.lineTo(xRoot, Math.max(y0, cy - GEAR_MOD * 0.84));
   }
 
-  shape.lineTo(0.5, y0);
-  shape.lineTo(3.5, y0);
+  shape.lineTo(xRoot, y0);
+  shape.lineTo(xSpineOut, y0);
   shape.closePath();
 
-  const bodyGeom = extrudeFlat(shape, GEAR_THICK);
+  const bodyGeom = extrudeFlat(shape, STAGE1_THICK);
   geoms.push(buildNormalizedGeom(bodyGeom));
   bodyGeom.dispose();
 
-  // Tactile thumb grip ribs on outer +X edge (y = 2.4 & y = 6.1, protruding 0.35mm cleanly)
-  for (const gy of [2.4, 6.1]) {
-    const ridge = new THREE.BoxGeometry(0.42, 0.85, 1.6);
-    ridge.translate(13.68, gy, 1.0);
+  for (const gy of [4.2, 6.4]) {
+    const ridge = new THREE.BoxGeometry(0.42, 0.75, STAGE1_THICK * 0.8);
+    ridge.translate(41.28, gy, STAGE1_THICK / 2);
     geoms.push(buildNormalizedGeom(ridge));
     ridge.dispose();
   }
@@ -1424,28 +1581,34 @@ function buildSliderButtonMesh(mat: THREE.Material): THREE.Mesh {
 }
 
 // ============================================================================
-// PART 6: V2 3-GEAR SET (Individual pivot meshes: Z=22 + Upper Z=12 + Lower Z=12)
+// PART 6: V3 2-STAGE COMPOUND GEAR SET (Ratio 2.60:1: Z=14 + [Z=10/Z=26] + Z=12)
 // ============================================================================
 function buildGearsMeshes(mat: THREE.Material): THREE.Mesh[] {
   const orientRot = new THREE.Matrix4().makeRotationY(Math.PI);
-  const makeCenteredGearMesh = (
-    teeth: number,
-    phaseRotZ: number,
-    scadXY: readonly [number, number],
-    role: 'large' | 'up' | 'down'
-  ) => {
-    const raw = buildGearGeometry(teeth, GEAR_MOD, GEAR_THICK, 4.1);
-    raw.rotateZ(phaseRotZ);
-    const g = buildNormalizedGeom(raw);
-    raw.dispose();
-    g.applyMatrix4(orientRot);
-    g.computeVertexNormals();
-    g.computeBoundingBox();
-    g.computeBoundingSphere();
 
-    const mesh = new THREE.Mesh(g, mat);
+  const finalizeGear = (
+    rawGeoms: THREE.BufferGeometry[],
+    scadXY: readonly [number, number],
+    zStart: number,
+    role: 'large' | 'up' | 'down',
+    teeth: number
+  ) => {
+    const normGeoms = rawGeoms.map((rg) => {
+      rg.translate(0, 0, zStart - STAGE1_Z0);
+      const ng = buildNormalizedGeom(rg);
+      rg.dispose();
+      return ng;
+    });
+    const merged = mergeGeometries(normGeoms, false) || new THREE.BoxGeometry(1, 1, 1);
+    normGeoms.forEach((g) => g.dispose());
+    merged.applyMatrix4(orientRot);
+    merged.computeVertexNormals();
+    merged.computeBoundingBox();
+    merged.computeBoundingSphere();
+
+    const mesh = new THREE.Mesh(merged, mat);
     mesh.name = `gear_${role}`;
-    mesh.position.set(-scadXY[0], scadXY[1] + CASE_H / 2, CASE_T / 2 - 1.3);
+    mesh.position.set(-scadXY[0], scadXY[1] + CASE_H / 2, CASE_T / 2 - STAGE1_Z0);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.userData.partId = 'part_6_gears';
@@ -1454,15 +1617,48 @@ function buildGearsMeshes(mat: THREE.Material): THREE.Mesh[] {
     return mesh;
   };
 
+  // Synchronize exact involute phase angles across all 4 gear/rack pairs at rest (0% open):
+  const posMod1 = (v: number) => ((v % 1) + 1) % 1;
+  // 1) gear_down: +X (0 rad) is a valley engaging slider tooth centered at POS_GEAR_DOWN[1]
+  const downRot = -Math.PI / 2 + Math.PI / Z_DOWN;
+  const stepDown = (Math.PI * 2) / Z_DOWN;
+  const fracDownAtPin = posMod1((5 * Math.PI / 6 - (Math.PI / 2 + downRot)) / stepDown);
+  // 2) pin (Z=10) at -30 deg sits half a tooth opposite downGeom at 150 deg
+  const stepPin = (Math.PI * 2) / Z_PIN;
+  const pinRot = (-Math.PI / 6 - Math.PI / 2) - posMod1(0.5 - fracDownAtPin) * stepPin;
+  // 3) gear_up (Z=12): +Y (PI/2) is a tooth centered inside shutter rack valley at POS_GEAR_UP[0]
+  const upRot = 0;
+  const stepUp = (Math.PI * 2) / Z_UP;
+  const fracUpAtWheel = posMod1(((-3 * Math.PI) / 4 - (Math.PI / 2 + upRot)) / stepUp);
+  // 4) wheel (Z=26) at +45 deg sits half a tooth opposite upGeom at -135 deg
+  const stepWheel = (Math.PI * 2) / Z_WHEEL;
+  const wheelRot = (Math.PI / 4 - Math.PI / 2) - posMod1(0.5 - fracUpAtWheel) * stepWheel;
+
+  // Monolithic compound center gear: Z_PIN=10 (Stage 1) + solid middle collar + Z_WHEEL=26 (Stage 2)
+  const pinGeom = buildGearGeometry(Z_PIN, GEAR_MOD, STAGE1_THICK, 4.1);
+  pinGeom.rotateZ(pinRot);
+  const wheelGeom = buildGearGeometry(Z_WHEEL, GEAR_MOD, STAGE2_THICK, 4.1);
+  wheelGeom.rotateZ(wheelRot);
+  wheelGeom.translate(0, 0, STAGE2_Z0 - STAGE1_Z0);
+  const hubShape = ptsToShape(makeCirclePts(0, 0, 3.45, 24));
+  hubShape.holes.push(makeCircleHole(0, 0, 2.08, 24));
+  const hubGeom = extrudeFlat(hubShape, STAGE2_Z0 - STAGE1_Z0 - STAGE1_THICK + 0.16);
+  hubGeom.translate(0, 0, STAGE1_THICK - 0.08);
+
+  const downGeom = buildGearGeometry(Z_DOWN, GEAR_MOD, STAGE1_THICK, 4.1);
+  downGeom.rotateZ(downRot);
+  const upGeom = buildGearGeometry(Z_UP, GEAR_MOD, STAGE2_THICK, 4.1);
+  upGeom.rotateZ(upRot);
+
   return [
-    makeCenteredGearMesh(Z_LARGE, 0, POS_GEAR_LARGE, 'large'),
-    makeCenteredGearMesh(Z_SMALL, Math.PI / Z_SMALL, POS_GEAR_UP, 'up'),
-    makeCenteredGearMesh(Z_SMALL, Math.PI / Z_SMALL, POS_GEAR_DOWN, 'down'),
+    finalizeGear([pinGeom, hubGeom, wheelGeom], POS_GEAR_LARGE, STAGE1_Z0, 'large', Z_WHEEL),
+    finalizeGear([upGeom], POS_GEAR_UP, STAGE2_Z0, 'up', Z_UP),
+    finalizeGear([downGeom], POS_GEAR_DOWN, STAGE1_Z0, 'down', Z_DOWN),
   ];
 }
 
 // ============================================================================
-// PART 7: V2 FLUSH-BACK KICKSTAND WITH FINGER PULL NOTCH & INNER RIBS
+// PART 7: V3 FLUSH-BACK KICKSTAND WITH RECESSED HINGE PIN (flat at Z=0!)
 // ============================================================================
 function buildKickstandMesh(mat: THREE.Material): THREE.Mesh {
   const geoms: THREE.BufferGeometry[] = [];
@@ -1472,16 +1668,16 @@ function buildKickstandMesh(mat: THREE.Material): THREE.Mesh {
   const hh = barH / 2; // 6.6
   const kr = 1.4;
 
-  // Inner flush backing carrier (z = -0.35 .. +0.18) visible inside fingernail notch
+  // Inner backing carrier (local z = -0.35 .. +0.70 -> world z = 0.55 .. 1.60)
   {
     const baseFace = ptsToShape(makeRoundedRectPts(barW, barH, kr, 0, 0, 4));
-    const baseGeom = extrudeFlat(baseFace, 0.53);
+    const baseGeom = extrudeFlat(baseFace, 1.05);
     baseGeom.translate(0, 0, -0.35);
     geoms.push(buildNormalizedGeom(baseGeom));
     baseGeom.dispose();
   }
 
-  // Outer flush face (z = -0.90 .. -0.32) with signature fingernail pull slot at free +X SCAD end
+  // Outer flush face (local z = -0.90 .. -0.32 -> world z = 0.00 .. 0.58) with fingernail pull notch
   {
     const notchXMin = hw - 2.3;
     const notchY = 4.2;
@@ -1507,16 +1703,17 @@ function buildKickstandMesh(mat: THREE.Material): THREE.Mesh {
     outerGeom.dispose();
   }
 
-  // Inner grip ribs on pocket-facing side (z = +0.12 .. +0.90) visible when kickstand is opened
+  // Inner grip ribs on pocket-facing side (local z = +0.65 .. +1.25 -> world z = 1.55 .. 2.15)
   for (let xx = -16.8; xx <= 16.9; xx += 2.4) {
-    const rib = new THREE.BoxGeometry(1.25, 11.4, 0.8);
-    rib.translate(xx, 0, 0.52);
+    const rib = new THREE.BoxGeometry(1.25, 11.4, 0.6);
+    rib.translate(xx, 0, 0.95);
     geoms.push(buildNormalizedGeom(rib));
     rib.dispose();
   }
 
-  const pin = new THREE.CylinderGeometry(1.2, 1.2, 15.0, 16);
-  pin.translate(-21.6, 0, 0);
+  // Hinge pin recessed inward (r=1.1, length 13.4mm, local z=+0.45 -> world z = 0.25..2.45, NEVER below Z=0!)
+  const pin = new THREE.CylinderGeometry(1.1, 1.1, 13.4, 16);
+  pin.translate(-21.6, 0, 0.45);
   geoms.push(buildNormalizedGeom(pin));
   pin.dispose();
 
@@ -1534,7 +1731,7 @@ export function buildIphone16CaseModel(params: LampParameters): GeneratedArchive
   const speed = params.printSpeedMmPerSec || 120;
 
   const rootGroup = new THREE.Group();
-  rootGroup.name = 'iPhone16RetroGearCaseV2';
+  rootGroup.name = 'iPhone16RetroGearCaseV3';
 
   const moduleGroups: Record<string, THREE.Group> = {};
   const moduleOffsets: Record<string, [number, number, number]> = {};
@@ -1556,31 +1753,31 @@ export function buildIphone16CaseModel(params: LampParameters): GeneratedArchive
     {
       id: 'part_2_shutter',
       meshes: [buildShutterMesh(charcoalMat)],
-      scadPos: [16.4, CAM_Y, 0.1] as const,
+      scadPos: [16.4, CAM_Y, 0.0] as const,
       explode: [0, 0, 26] as [number, number, number],
     },
     {
       id: 'part_3_inner_plate',
       meshes: [buildInnerPlateMesh(charcoalMat)],
-      scadPos: [0, 0, 3.4] as const,
+      scadPos: [0, 0, 4.45] as const,
       explode: [0, 0, -28] as [number, number, number],
     },
     {
       id: 'part_4_camera_bezel',
       meshes: [buildCameraBezelMesh(orangeMat)],
-      scadPos: [CAM_X, CAM_Y, 2.4] as const,
+      scadPos: [CAM_X, CAM_Y, 3.45] as const,
       explode: [0, 0, -44] as [number, number, number],
     },
     {
       id: 'part_5_slider_button',
       meshes: [buildSliderButtonMesh(orangeMat)],
-      scadPos: [27.5, -1.5, 1.3] as const,
+      scadPos: [0, 0, STAGE1_Z0] as const,
       explode: [-28, 0, 12] as [number, number, number],
     },
     {
       id: 'part_6_gears',
       meshes: buildGearsMeshes(orangeMat),
-      scadPos: [0, 0, 1.3] as const,
+      scadPos: [0, 0, STAGE1_Z0] as const,
       explode: [0, 0, 18] as [number, number, number],
       preTransformed: true,
     },

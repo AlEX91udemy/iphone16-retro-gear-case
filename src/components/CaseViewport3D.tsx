@@ -201,8 +201,10 @@ export const CaseViewport3D: React.FC<CaseViewport3DProps> = ({
     if (!ctx || !model) return;
 
     const mechT = THREE.MathUtils.clamp(shutterOpen, 0, 1);
-    const thetaSmall =
+    const thetaUp =
       (IPHONE_CASE_KINEMATICS.shutterStrokeMm * mechT) / IPHONE_CASE_KINEMATICS.rSmallMm;
+    const thetaLarge = -thetaUp * IPHONE_CASE_KINEMATICS.gearRatioSmallToLarge;
+    const thetaDown = -thetaLarge * IPHONE_CASE_KINEMATICS.gearRatioLargeToDown;
 
     Object.entries(model.moduleGroups).forEach(([partId, grp]) => {
       grp.visible = !hiddenParts.has(partId);
@@ -221,10 +223,12 @@ export const CaseViewport3D: React.FC<CaseViewport3DProps> = ({
       if (partId === 'part_6_gears') {
         grp.children.forEach((child) => {
           const role = child.userData?.gearRole as 'large' | 'up' | 'down' | undefined;
-          if (role === 'down' || role === 'up') {
-            child.rotation.z = thetaSmall;
+          if (role === 'up') {
+            child.rotation.z = thetaUp;
           } else if (role === 'large') {
-            child.rotation.z = -thetaSmall * IPHONE_CASE_KINEMATICS.gearRatioSmallToLarge;
+            child.rotation.z = thetaLarge;
+          } else if (role === 'down') {
+            child.rotation.z = thetaDown;
           }
         });
       }

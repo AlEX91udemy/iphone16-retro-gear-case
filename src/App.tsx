@@ -113,14 +113,14 @@ export default function App() {
         <div className="px-4 py-3.5 border-b border-stone-800">
           <div className="flex items-center justify-between">
             <span className="text-[11px] uppercase tracking-wider font-semibold text-orange-400">
-              Apple ADG 1:1 · V2
+              Apple ADG 1:1 · V3 · TPU 95A + PLA
             </span>
             <span className="text-[11px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-2 py-0.5 rounded">
               Watertight · 7 det.
             </span>
           </div>
           <h1 className="text-base font-bold text-stone-100 mt-1">
-            Чехол iPhone 16 — Механика V2
+            Чехол iPhone 16 — Механика V3
           </h1>
           <p className="text-xs text-stone-400 mt-0.5">
             {IPHONE_16_CASE_SPEC.realDimensionsRu}
